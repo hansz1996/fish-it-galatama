@@ -186,6 +186,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let selectedEvent = null;
 let events = [];
+let editingFishId = null;
 
 const el = id => document.getElementById(id);
 function showMessage(message, isError=false){
@@ -669,11 +670,31 @@ async function loadFishCatalog(){
       "Rarity: " + (rarityMap[fish.rarity_id] || "-") +
       " | Status: " + (fish.is_active ? "Aktif" : "Nonaktif");
 
+   
+    const editButton = document.createElement("button");
+    editButton.textContent = "EDIT";
+    editButton.type = "button";
+
+    editButton.addEventListener("click", () => {
+      editingFishId = fish.id;
+      el("saveFishBtn").textContent = "SIMPAN PERUBAHAN";
+      el("fishName").value = fish.fish_name;
+      el("fishRarity").value = fish.rarity_id || "";
+      el("fishImageUrl").value = fish.image_url || "";
+
+      el("fishMessage").textContent =
+        "Mengedit ikan: " + fish.fish_name +
+        ". Form sudah terisi, tetapi belum disimpan.";
+    });
+
     item.appendChild(name);
     item.appendChild(detail);
+    item.appendChild(editButton);
     list.appendChild(item);
+
   });
 }
+
 async function saveFish(){
   const name = el("fishName").value.trim();
   const rarityId = el("fishRarity").value;
@@ -689,14 +710,31 @@ async function saveFish(){
   button.disabled = true;
   message.textContent = "Menyimpan ikan...";
 
-  const {error} = await db
-    .from("fish_catalog")
-    .insert({
-      fish_name: name,
-      rarity_id: rarityId,
-      image_url: imageUrl || null,
-      is_active: true
-    });
+  let error;
+
+  if(editingFishId){
+    const result = await db
+      .from("fish_catalog")
+      .update({
+        fish_name: name,
+        rarity_id: rarityId,
+        image_url: imageUrl || null
+      })
+      .eq("id", editingFishId);
+
+    error = result.error;
+  } else {
+    const result = await db
+      .from("fish_catalog")
+      .insert({
+        fish_name: name,
+        rarity_id: rarityId,
+        image_url: imageUrl || null,
+        is_active: true
+      });
+
+    error = result.error;
+  }
 
   button.disabled = false;
 
@@ -705,12 +743,16 @@ async function saveFish(){
     return;
   }
 
+  editingFishId = null;
+  button.textContent = "TAMBAHKAN IKAN";
+
   el("fishName").value = "";
   el("fishRarity").value = "";
   el("fishImageUrl").value = "";
 
   await loadFishCatalog();
-  message.textContent = "Ikan berhasil ditambahkan.";
+
+  message.textContent = "Data ikan berhasil disimpan.";
 }
 
 el("saveRarityBtn").addEventListener("click", saveRaritySettings);
