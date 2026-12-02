@@ -114,28 +114,28 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </p>
 
   <label>Common</label>
-  <input type="number" id="rarityCommon" min="0" step="0.01">
+  <input type="number" id="rarityCommon" min="0" step="1">
 
   <label>Uncommon</label>
-  <input type="number" id="rarityUncommon" min="0" step="0.01">
+  <input type="number" id="rarityUncommon" min="0" step="1">
 
   <label>Rare</label>
-  <input type="number" id="rarityRare" min="0" step="0.01">
+  <input type="number" id="rarityRare" min="0" step="1">
 
   <label>Epic</label>
-  <input type="number" id="rarityEpic" min="0" step="0.01">
+  <input type="number" id="rarityEpic" min="0" step="1">
 
   <label>Legendary</label>
-  <input type="number" id="rarityLegendary" min="0" step="0.01">
+  <input type="number" id="rarityLegendary" min="0" step="1">
 
   <label>Mythic</label>
-  <input type="number" id="rarityMythic" min="0" step="0.01">
+  <input type="number" id="rarityMythic" min="0" step="1">
 
   <label>Secret</label>
-  <input type="number" id="raritySecret" min="0" step="0.01">
+  <input type="number" id="raritySecret" min="0" step="1">
 
   <label>Forgotten</label>
-  <input type="number" id="rarityForgotten" min="0" step="0.01">
+  <input type="number" id="rarityForgotten" min="0" step="1">
     
   <button id="saveRarityBtn">SIMPAN POIN RARITY</button>
 
@@ -519,7 +519,7 @@ async function saveRaritySettings(){
     "rarityForgotten"
   ].map(id => Number(el(id).value));
 
-  if(values.some(value => !Number.isFinite(value) || value < 0)){
+  if(values.some(value => !Number.isSafeInteger(value) || value < 0)){
     message.textContent = "Semua poin harus diisi dengan angka nol atau lebih.";
     return;
   }
