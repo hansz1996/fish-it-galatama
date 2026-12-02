@@ -219,9 +219,11 @@ function renderEvents(){
     list.appendChild(item);
   });
 
-  if(!selectedEvent || !events.some(e=>e.id === selectedEvent.id)){
-    selectedEvent = events[0];
-  }
+ if(selectedEvent){
+  selectedEvent = events.find(e => e.id === selectedEvent.id) || events[0];
+}else{
+  selectedEvent = events[0];
+}
   updateSelected();
 }
 
