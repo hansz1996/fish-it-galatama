@@ -87,8 +87,29 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <button id="stopBtn" class="danger">STOP / AKHIRI</button>
 <p class="muted">STOP akan mengakhiri kompetisi secara permanen dan menyimpan hasil akhir. Kompetisi yang sudah selesai tidak dapat dilanjutkan.</p>
 </div>
+  <div class="panel">
+  <h2>Pengelolaan Peserta</h2>
+  <p class="muted">Daftarkan peserta ke kompetisi yang dipilih.</p>
+
+  <label>Nama TikTok</label>
+  <input id="participantTikTok" placeholder="Nama tampilan akun TikTok">
+
+  <label>Username Roblox</label>
+  <input id="participantRoblox" placeholder="Username akun Roblox">
+
+  <label>Display Name Roblox</label>
+  <input id="participantDisplay" placeholder="Display name akun Roblox">
+
+  <button id="addParticipantBtn">DAFTARKAN PESERTA</button>
+
+  <h3>Daftar Peserta Kompetisi</h3>
+  <div id="participantList" class="muted">
+    Pilih kompetisi untuk melihat peserta.
+  </div>
+    </div>
 </section>
 
+</div>
 <div id="message"></div>
 </main>
 
@@ -187,6 +208,7 @@ async function loadEvents(){
 
   events = data || [];
   renderEvents();
+  await loadParticipants();
 }
 
 function renderEvents(){
@@ -236,6 +258,8 @@ function updateSelected(){
   el("pauseBtn").disabled = !selectedEvent || status !== "running";
   el("resumeBtn").disabled = !selectedEvent || status !== "paused";
   el("stopBtn").disabled = !selectedEvent || !["running","paused"].includes(status);
+
+  loadParticipants();
 }
 
 el("createBtn").addEventListener("click", async ()=>{
@@ -304,7 +328,114 @@ el("refreshBtn").addEventListener("click",async ()=>{
   await loadEvents();
   showMessage("Data kompetisi diperbarui.");
 });
+async function loadParticipants(){
+  const list = el("participantList");
 
+  if(!selectedEvent){
+    list.textContent = "Pilih kompetisi untuk melihat peserta.";
+    return;
+  }
+
+  list.textContent = "Memuat daftar peserta...";
+
+  const {data: links,error} = await db
+    .from("event_participants")
+    .select("participant_id,attendance_status,registered_at")
+    .eq("event_id",selectedEvent.id)
+    .order("registered_at",{ascending:true});
+
+  if(error){
+    list.textContent = "Gagal memuat peserta: " + error.message;
+    return;
+  }
+
+  if(!links || links.length === 0){
+    list.textContent = "Belum ada peserta terdaftar.";
+    return;
+  }
+
+  const ids = links.map(item => item.participant_id);
+
+  const {data: people,error: peopleError} = await db
+    .from("participants")
+    .select("id,participant_code,player_name,roblox_username,roblox_display_name")
+    .in("id",ids);
+
+  if(peopleError){
+    list.textContent = "Gagal memuat data peserta: " + peopleError.message;
+    return;
+  }
+
+  list.innerHTML = "";
+
+  links.forEach(link => {
+    const person = people.find(p => p.id === link.participant_id);
+    if(!person) return;
+
+    const item = document.createElement("div");
+    item.style.padding = "10px";
+    item.style.borderBottom = "1px solid #334155";
+
+    const name = document.createElement("strong");
+    name.textContent = person.player_name || "-";
+
+    const details = document.createElement("p");
+    details.textContent =
+      "Kode: " + (person.participant_code || "-") +
+      " | Roblox: " + (person.roblox_username || "-") +
+      " | Display: " + (person.roblox_display_name || "-") +
+      " | Kehadiran: " + (link.attendance_status || "-");
+
+    item.appendChild(name);
+    item.appendChild(details);
+    list.appendChild(item);
+  });
+}
+
+el("addParticipantBtn").addEventListener("click",async()=>{
+  if(!selectedEvent){
+    showMessage("Pilih kompetisi terlebih dahulu.");
+    return;
+  }
+
+  if(selectedEvent.status !== "draft"){
+    showMessage("Peserta hanya bisa didaftarkan pada kompetisi berstatus DRAFT.");
+    return;
+  }
+
+  const tikTok = el("participantTikTok").value.trim();
+  const roblox = el("participantRoblox").value.trim();
+  const display = el("participantDisplay").value.trim();
+
+  if(!tikTok || !roblox){
+    showMessage("Nama TikTok dan Username Roblox wajib diisi.");
+    return;
+  }
+
+  const button = el("addParticipantBtn");
+  button.disabled = true;
+
+  const {error} = await db.rpc("create_and_register_participant",{
+    p_event_id:selectedEvent.id,
+    p_player_name:tikTok,
+    p_roblox_username:roblox,
+    p_roblox_display_name:display || null
+  });
+
+  button.disabled = false;
+
+  if(error){
+    showMessage("Gagal mendaftarkan peserta: " + error.message);
+    return;
+  }
+
+  el("participantTikTok").value = "";
+  el("participantRoblox").value = "";
+  el("participantDisplay").value = "";
+
+  await loadParticipants();
+  showMessage("Peserta berhasil didaftarkan.");
+});
 checkExistingSession();
 </script>
 </body>
