@@ -157,12 +157,21 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <option value="">Pilih Rarity</option>
   </select>
 
-  <label>URL Gambar Ikan</label>
-  <input
-    type="url"
-    id="fishImageUrl"
-    placeholder="Masukkan URL gambar ikan"
-  >
+ <label>Upload Gambar Ikan dari Komputer</label>
+<input
+  type="file"
+  id="fishImageFile"
+  accept="image/png,image/jpeg,image/webp"
+>
+
+<p class="muted">Format PNG, JPG, WEBP. Maksimal 5 MB.</p>
+
+<label>URL Gambar Ikan (Opsional)</label>
+<input
+  type="url"
+  id="fishImageUrl"
+  placeholder="Boleh dikosongkan jika upload gambar"
+>
 
   <button id="saveFishBtn">TAMBAHKAN IKAN</button>
 
@@ -663,7 +672,24 @@ async function loadFishCatalog(){
 
     const name = document.createElement("strong");
     name.textContent = fish.fish_name;
+    const fishImage = document.createElement("img");
 
+    if(fish.image_url){
+      fishImage.src = fish.image_url;
+      fishImage.alt = fish.fish_name;
+      fishImage.style.width = "100px";
+      fishImage.style.height = "100px";
+      fishImage.style.objectFit = "contain";
+      fishImage.style.display = "block";
+      fishImage.style.marginTop = "8px";
+      fishImage.onerror = () => {
+        fishImage.alt = "Gambar tidak tersedia";
+        fishImage.removeAttribute("src");
+      };
+    } else {
+      fishImage.alt = "Tidak ada gambar";
+      fishImage.style.display = "none";
+    }
     const detail = document.createElement("p");
     detail.className = "muted";
     detail.textContent =
@@ -713,6 +739,7 @@ async function loadFishCatalog(){
     });
 
     item.appendChild(name);
+    item.appendChild(fishImage);
     item.appendChild(detail);
     item.appendChild(editButton);
     item.appendChild(toggleButton);
@@ -720,10 +747,12 @@ async function loadFishCatalog(){
   });
 }
 
+
 async function saveFish(){
   const name = el("fishName").value.trim();
   const rarityId = el("fishRarity").value;
   const imageUrl = el("fishImageUrl").value.trim();
+  const imageFile = el("fishImageFile").files[0];
   const button = el("saveFishBtn");
   const message = el("fishMessage");
 
@@ -732,53 +761,98 @@ async function saveFish(){
     return;
   }
 
+  if(imageFile){
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp"
+    ];
+
+    if(!allowedTypes.includes(imageFile.type)){
+      message.textContent = "Format gambar harus PNG, JPG, atau WEBP.";
+      return;
+    }
+
+    if(imageFile.size > 5 * 1024 * 1024){
+      message.textContent = "Ukuran gambar maksimal 5 MB.";
+      return;
+    }
+  }
+
   button.disabled = true;
   message.textContent = "Menyimpan ikan...";
 
-  let error;
+  try {
+    let finalImageUrl = imageUrl || null;
 
-  if(editingFishId){
-    const result = await db
-      .from("fish_catalog")
-      .update({
-        fish_name: name,
-        rarity_id: rarityId,
-        image_url: imageUrl || null
-      })
-      .eq("id", editingFishId);
+    if(imageFile){
+      const extension = imageFile.name.split(".").pop().toLowerCase();
+      const filePath = crypto.randomUUID() + "." + extension;
 
-    error = result.error;
-  } else {
-    const result = await db
-      .from("fish_catalog")
-      .insert({
-        fish_name: name,
-        rarity_id: rarityId,
-        image_url: imageUrl || null,
-        is_active: true
-      });
+      const { error: uploadError } = await db.storage
+        .from("fish-image")
+        .upload(filePath, imageFile);
 
-    error = result.error;
-  }
+      if(uploadError){
+        throw new Error("Upload gambar gagal: " + uploadError.message);
+      }
 
-  button.disabled = false;
+      const { data: publicData } = db.storage
+        .from("fish-image")
+        .getPublicUrl(filePath);
 
-  if(error){
+      finalImageUrl = publicData.publicUrl;
+    }
+
+    let error;
+
+    if(editingFishId){
+      const result = await db
+        .from("fish_catalog")
+        .update({
+          fish_name: name,
+          rarity_id: rarityId,
+          image_url: finalImageUrl
+        })
+        .eq("id", editingFishId);
+
+      error = result.error;
+    } else {
+      const result = await db
+        .from("fish_catalog")
+        .insert({
+          fish_name: name,
+          rarity_id: rarityId,
+          image_url: finalImageUrl,
+          is_active: true
+        });
+
+      error = result.error;
+    }
+
+    if(error){
+      throw new Error(error.message);
+    }
+
+    editingFishId = null;
+    button.textContent = "TAMBAHKAN IKAN";
+
+    el("fishName").value = "";
+    el("fishRarity").value = "";
+    el("fishImageUrl").value = "";
+    el("fishImageFile").value = "";
+
+    await loadFishCatalog();
+
+    message.textContent = "Data ikan berhasil disimpan.";
+
+  } catch(error) {
     message.textContent = "Gagal menyimpan ikan: " + error.message;
-    return;
+  } finally {
+    button.disabled = false;
   }
-
-  editingFishId = null;
-  button.textContent = "TAMBAHKAN IKAN";
-
-  el("fishName").value = "";
-  el("fishRarity").value = "";
-  el("fishImageUrl").value = "";
-
-  await loadFishCatalog();
-
-  message.textContent = "Data ikan berhasil disimpan.";
 }
+
 
 el("saveRarityBtn").addEventListener("click", saveRaritySettings);
 el("saveFishBtn").addEventListener("click", saveFish);
