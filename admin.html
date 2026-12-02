@@ -1,0 +1,309 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin - Hansz Fish It Galatama</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#050b18;--panel:#101c31;--line:#203653;--cyan:#00d9ff;--text:#edf7ff;--muted:#91a8c2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:20px}
+main{max-width:1050px;margin:auto}
+h1{color:var(--cyan);margin-bottom:5px}
+.sub{color:var(--muted);margin-top:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:18px 0}
+input,button{font:inherit;border-radius:8px;padding:12px}
+input{background:#071222;border:1px solid var(--line);color:white;width:100%;margin:7px 0 14px}
+button{border:0;background:var(--cyan);color:#00121c;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#263b56;color:white}
+button.danger{background:#b8324b;color:white}
+button:disabled{opacity:.4;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.event{padding:14px;border:1px solid var(--line);border-radius:10px;margin:10px 0;cursor:pointer}
+.event.selected{border-color:var(--cyan);background:#102b40}
+.status{color:var(--cyan);font-weight:bold}
+.muted{color:var(--muted)}
+#message{white-space:pre-wrap;margin-top:12px;color:#ffd27a}
+.hidden{display:none}
+@media(max-width:650px){body{padding:12px}.grid{grid-template-columns:1fr}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>HANSZ FISH IT GALATAMA</h1>
+<p class="sub">ADMIN CONTROL PANEL</p>
+</header>
+
+<section id="loginPanel" class="panel">
+<h2>Login Admin</h2>
+<label>Email Admin</label>
+<input id="email" type="email" placeholder="Masukkan email admin">
+<label>Password</label>
+<input id="password" type="password" placeholder="Masukkan password">
+<button id="loginBtn">LOGIN</button>
+<div id="loginMessage"></div>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="panel">
+<div class="grid">
+<div>
+<h2>Dashboard Admin</h2>
+<p class="muted">Pengelolaan kompetisi Fish It Galatama</p>
+</div>
+<div style="text-align:right">
+<button class="secondary" id="refreshBtn">MUAT ULANG</button>
+<button class="danger" id="logoutBtn">LOGOUT</button>
+</div>
+</div>
+</div>
+
+<div class="panel">
+<h2>Buat Kompetisi Baru</h2>
+<label>Nama Kompetisi</label>
+<input id="eventName" placeholder="Contoh: Galatama Fish It #1">
+<label>Durasi kompetisi (menit)</label>
+<input id="duration" type="number" min="1" value="60">
+<button id="createBtn">BUAT KOMPETISI</button>
+<p class="muted">Kompetisi baru akan dibuat dalam status DRAFT.</p>
+</div>
+
+<div class="panel">
+<h2>Daftar Kompetisi</h2>
+<p class="muted">Pilih kompetisi untuk mengelola statusnya.</p>
+<div id="eventList">Memuat data kompetisi...</div>
+</div>
+
+<div class="panel">
+<h2>Kontrol Kompetisi</h2>
+<p>Kompetisi dipilih: <strong id="selectedName">Belum ada</strong></p>
+<p>Status: <span class="status" id="selectedStatus">-</span></p>
+<button id="startBtn">START</button>
+<button id="pauseBtn" class="secondary">PAUSE</button>
+<button id="resumeBtn" class="secondary">RESUME</button>
+<button id="stopBtn" class="danger">STOP / AKHIRI</button>
+<p class="muted">STOP akan mengakhiri kompetisi secara permanen dan menyimpan hasil akhir. Kompetisi yang sudah selesai tidak dapat dilanjutkan.</p>
+</div>
+</section>
+
+<div id="message"></div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://wbpmndrhjlugizianptz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_65lNR3jYW7Xd4amksJu1BA_aOiN_lc7";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let selectedEvent = null;
+let events = [];
+
+const el = id => document.getElementById(id);
+function showMessage(message, isError=false){
+  el("message").textContent = message;
+  el("message").style.color = isError ? "#ff8294" : "#ffd27a";
+}
+function showLoginMessage(message){
+  el("loginMessage").textContent = message;
+}
+function formatDate(value){
+  if(!value) return "-";
+  return new Date(value).toLocaleString("id-ID");
+}
+
+async function verifyAdmin(){
+  const {data,error} = await db.rpc("is_admin");
+  if(error) throw error;
+  if(data !== true) throw new Error("Akun ini tidak memiliki hak akses admin.");
+}
+
+async function showDashboard(){
+  await verifyAdmin();
+  el("loginPanel").classList.add("hidden");
+  el("dashboard").classList.remove("hidden");
+  await loadEvents();
+}
+
+async function checkExistingSession(){
+  const {data,error} = await db.auth.getSession();
+  if(error) return;
+  if(data.session){
+    try{
+      await showDashboard();
+    }catch(err){
+      await db.auth.signOut();
+      el("loginPanel").classList.remove("hidden");
+      showLoginMessage(err.message);
+    }
+  }
+}
+
+el("loginBtn").addEventListener("click", async ()=>{
+  const email = el("email").value.trim();
+  const password = el("password").value;
+  if(!email || !password){
+    showLoginMessage("Masukkan email dan password admin.");
+    return;
+  }
+  el("loginBtn").disabled = true;
+  showLoginMessage("Memeriksa akun...");
+  const {error} = await db.auth.signInWithPassword({email,password});
+  if(error){
+    showLoginMessage("Login gagal: " + error.message);
+    el("loginBtn").disabled = false;
+    return;
+  }
+  try{
+    await showDashboard();
+    showMessage("Login admin berhasil.");
+  }catch(err){
+    await db.auth.signOut();
+    showLoginMessage("Akses ditolak: " + err.message);
+  }
+  el("loginBtn").disabled = false;
+});
+
+el("logoutBtn").addEventListener("click", async ()=>{
+  await db.auth.signOut();
+  selectedEvent = null;
+  el("dashboard").classList.add("hidden");
+  el("loginPanel").classList.remove("hidden");
+  showMessage("Kamu sudah logout.");
+});
+
+async function loadEvents(){
+  el("eventList").textContent = "Memuat data kompetisi...";
+  const {data,error} = await db
+    .from("competition_events")
+    .select("id,event_name,status,duration_seconds,remaining_seconds,started_at,created_at")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    el("eventList").textContent = "Gagal memuat kompetisi: " + error.message;
+    return;
+  }
+
+  events = data || [];
+  renderEvents();
+}
+
+function renderEvents(){
+  const list = el("eventList");
+  list.innerHTML = "";
+
+  if(events.length === 0){
+    list.textContent = "Belum ada kompetisi. Silakan buat kompetisi baru.";
+    selectedEvent = null;
+    updateSelected();
+    return;
+  }
+
+  events.forEach(event=>{
+    const item = document.createElement("div");
+    item.className = "event" + (selectedEvent?.id === event.id ? " selected" : "");
+    const name = document.createElement("strong");
+    name.textContent = event.event_name;
+    const details = document.createElement("p");
+    details.className = "muted";
+    details.textContent = "Status: " + event.status.toUpperCase() +
+      " | Durasi: " + event.duration_seconds + " detik" +
+      " | Dibuat: " + formatDate(event.created_at);
+    item.append(name,details);
+    item.addEventListener("click",()=>{
+      selectedEvent = event;
+      renderEvents();
+      updateSelected();
+    });
+    list.appendChild(item);
+  });
+
+  if(!selectedEvent || !events.some(e=>e.id === selectedEvent.id)){
+    selectedEvent = events[0];
+  }
+  updateSelected();
+}
+
+function updateSelected(){
+  el("selectedName").textContent = selectedEvent?.event_name || "Belum ada";
+  el("selectedStatus").textContent = selectedEvent?.status?.toUpperCase() || "-";
+
+  const status = selectedEvent?.status;
+  el("startBtn").disabled = !selectedEvent || status !== "draft";
+  el("pauseBtn").disabled = !selectedEvent || status !== "running";
+  el("resumeBtn").disabled = !selectedEvent || status !== "paused";
+  el("stopBtn").disabled = !selectedEvent || !["running","paused"].includes(status);
+}
+
+el("createBtn").addEventListener("click", async ()=>{
+  const name = el("eventName").value.trim();
+  const minutes = Number(el("duration").value);
+  if(!name || !Number.isInteger(minutes) || minutes < 1){
+    showMessage("Isi nama kompetisi dan durasi minimal 1 menit.",true);
+    return;
+  }
+  el("createBtn").disabled = true;
+  const {data,error} = await db.rpc("create_competition",{
+    p_event_name:name,
+    p_duration_seconds:minutes*60
+  });
+  el("createBtn").disabled = false;
+  if(error){
+    showMessage("Gagal membuat kompetisi: " + error.message,true);
+    return;
+  }
+  el("eventName").value = "";
+  showMessage("Permintaan membuat kompetisi berhasil. Memuat daftar terbaru...");
+  await loadEvents();
+});
+
+async function runEventAction(action){
+  if(!selectedEvent){
+    showMessage("Pilih kompetisi terlebih dahulu.",true);
+    return;
+  }
+
+  let confirmation = "";
+  if(action === "STOP"){
+    confirmation = "Akhiri kompetisi ini secara permanen? Hasil akhir akan disimpan dan kompetisi tidak dapat dilanjutkan.";
+    if(!confirm(confirmation)) return;
+  }
+
+  const buttons = ["startBtn","pauseBtn","resumeBtn","stopBtn"];
+  buttons.forEach(id=>el(id).disabled=true);
+
+  let result;
+  if(action === "STOP"){
+    result = await db.rpc("stop_competition",{p_event_id:selectedEvent.id});
+  }else{
+    result = await db.rpc("manage_competition",{
+      p_event_id:selectedEvent.id,
+      p_action:action
+    });
+  }
+
+  if(result.error){
+    showMessage("Gagal menjalankan " + action + ": " + result.error.message,true);
+  }else{
+    showMessage("Perintah " + action + " berhasil diproses.");
+  }
+
+  await loadEvents();
+  buttons.forEach(id=>el(id).disabled=false);
+  updateSelected();
+}
+
+el("startBtn").addEventListener("click",()=>runEventAction("START"));
+el("pauseBtn").addEventListener("click",()=>runEventAction("PAUSE"));
+el("resumeBtn").addEventListener("click",()=>runEventAction("RESUME"));
+el("stopBtn").addEventListener("click",()=>runEventAction("STOP"));
+el("refreshBtn").addEventListener("click",async ()=>{
+  await loadEvents();
+  showMessage("Data kompetisi diperbarui.");
+});
+
+checkExistingSession();
+</script>
+</body>
+</html>
