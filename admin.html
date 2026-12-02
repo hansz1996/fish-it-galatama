@@ -279,7 +279,7 @@ async function runEventAction(action){
   }else{
     result = await db.rpc("manage_competition",{
       p_event_id:selectedEvent.id,
-      p_action:action
+      p_action:action.toLowerCase()
     });
   }
 
