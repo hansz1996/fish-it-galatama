@@ -141,6 +141,38 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
   <p id="rarityMessage" class="muted"></p>
 </div>
+  <div class="panel">
+  <h2>Pengelolaan Fish Catalog</h2>
+  <p class="muted">Tambahkan dan kelola daftar ikan kompetisi.</p>
+
+  <label>Nama Ikan</label>
+  <input
+    type="text"
+    id="fishName"
+    placeholder="Contoh: Giant Squid"
+  >
+
+  <label>Rarity Ikan</label>
+  <select id="fishRarity">
+    <option value="">Pilih Rarity</option>
+  </select>
+
+  <label>URL Gambar Ikan</label>
+  <input
+    type="url"
+    id="fishImageUrl"
+    placeholder="Masukkan URL gambar ikan"
+  >
+
+  <button id="saveFishBtn">TAMBAHKAN IKAN</button>
+
+  <p id="fishMessage" class="muted"></p>
+
+  <h3>Daftar Fish Catalog</h3>
+  <div id="fishList" class="muted">
+    Memuat daftar ikan...
+  </div>
+</div>
 </section>
 
 </div>
@@ -180,6 +212,8 @@ async function showDashboard(){
   el("dashboard").classList.remove("hidden");
   await loadEvents();
   await loadRaritySettings();
+  await loadFishRarities();
+  await loadFishCatalog();
 }
 
 async function checkExistingSession(){
@@ -547,7 +581,140 @@ async function saveRaritySettings(){
 
   message.textContent = "Poin rarity berhasil disimpan.";
 }
-  el("saveRarityBtn").addEventListener("click", saveRaritySettings);
+  
+async function loadFishRarities(){
+  const select = el("fishRarity");
+
+  const {data,error} = await db
+    .from("rarities")
+    .select("id,rarity_name")
+    .eq("is_active",true);
+
+  if(error){
+    el("fishMessage").textContent =
+      "Gagal memuat rarity: " + error.message;
+    return;
+  }
+
+  const rarityOrder = [
+    "Common","Uncommon","Rare","Epic",
+    "Legendary","Mythic","Secret","Forgotten"
+  ];
+
+  data.sort((a,b) =>
+    rarityOrder.indexOf(a.rarity_name) -
+    rarityOrder.indexOf(b.rarity_name)
+  );
+
+  select.innerHTML = '<option value="">Pilih Rarity</option>';
+
+  data.forEach(row => {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = row.rarity_name;
+    select.appendChild(option);
+  });
+}
+
+async function loadFishCatalog(){
+  const list = el("fishList");
+  list.textContent = "Memuat daftar ikan...";
+
+  const {data:fishData,error:fishError} = await db
+    .from("fish_catalog")
+    .select("id,fish_name,rarity_id,image_url,is_active")
+    .order("fish_name");
+
+  if(fishError){
+    list.textContent =
+      "Gagal memuat ikan: " + fishError.message;
+    return;
+  }
+
+  const {data:rarityData,error:rarityError} = await db
+    .from("rarities")
+    .select("id,rarity_name");
+
+  if(rarityError){
+    list.textContent =
+      "Gagal memuat rarity: " + rarityError.message;
+    return;
+  }
+
+  const rarityMap = {};
+  rarityData.forEach(row => {
+    rarityMap[row.id] = row.rarity_name;
+  });
+
+  list.innerHTML = "";
+
+  if(!fishData.length){
+    list.textContent = "Belum ada ikan di Fish Catalog.";
+    return;
+  }
+
+  fishData.forEach(fish => {
+    const item = document.createElement("div");
+    item.style.padding = "10px";
+    item.style.marginBottom = "8px";
+    item.style.border = "1px solid #29445f";
+    item.style.borderRadius = "8px";
+
+    const name = document.createElement("strong");
+    name.textContent = fish.fish_name;
+
+    const detail = document.createElement("p");
+    detail.className = "muted";
+    detail.textContent =
+      "Rarity: " + (rarityMap[fish.rarity_id] || "-") +
+      " | Status: " + (fish.is_active ? "Aktif" : "Nonaktif");
+
+    item.appendChild(name);
+    item.appendChild(detail);
+    list.appendChild(item);
+  });
+}
+async function saveFish(){
+  const name = el("fishName").value.trim();
+  const rarityId = el("fishRarity").value;
+  const imageUrl = el("fishImageUrl").value.trim();
+  const button = el("saveFishBtn");
+  const message = el("fishMessage");
+
+  if(!name || !rarityId){
+    message.textContent = "Nama ikan dan rarity wajib diisi.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Menyimpan ikan...";
+
+  const {error} = await db
+    .from("fish_catalog")
+    .insert({
+      fish_name: name,
+      rarity_id: rarityId,
+      image_url: imageUrl || null,
+      is_active: true
+    });
+
+  button.disabled = false;
+
+  if(error){
+    message.textContent = "Gagal menyimpan ikan: " + error.message;
+    return;
+  }
+
+  el("fishName").value = "";
+  el("fishRarity").value = "";
+  el("fishImageUrl").value = "";
+
+  await loadFishCatalog();
+  message.textContent = "Ikan berhasil ditambahkan.";
+}
+
+el("saveRarityBtn").addEventListener("click", saveRaritySettings);
+el("saveFishBtn").addEventListener("click", saveFish);
 checkExistingSession();
 </script>
 </body>
