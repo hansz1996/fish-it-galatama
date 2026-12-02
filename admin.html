@@ -107,6 +107,37 @@ button:disabled{opacity:.4;cursor:not-allowed}
     Pilih kompetisi untuk melihat peserta.
   </div>
     </div>
+  <div class="panel">
+  <h2>Pengaturan Poin Rarity</h2>
+  <p class="muted">
+    Atur nilai poin setiap rarity. Perubahan berlaku untuk tangkapan berikutnya.
+  </p>
+
+  <label>Common</label>
+  <input type="number" id="rarityCommon" min="0" step="0.01">
+
+  <label>Uncommon</label>
+  <input type="number" id="rarityUncommon" min="0" step="0.01">
+
+  <label>Rare</label>
+  <input type="number" id="rarityRare" min="0" step="0.01">
+
+  <label>Epic</label>
+  <input type="number" id="rarityEpic" min="0" step="0.01">
+
+  <label>Legendary</label>
+  <input type="number" id="rarityLegendary" min="0" step="0.01">
+
+  <label>Mythic</label>
+  <input type="number" id="rarityMythic" min="0" step="0.01">
+
+  <label>Secret</label>
+  <input type="number" id="raritySecret" min="0" step="0.01">
+
+  <button id="saveRarityBtn">SIMPAN POIN RARITY</button>
+
+  <p id="rarityMessage" class="muted"></p>
+</div>
 </section>
 
 </div>
@@ -145,6 +176,7 @@ async function showDashboard(){
   el("loginPanel").classList.add("hidden");
   el("dashboard").classList.remove("hidden");
   await loadEvents();
+  await loadRaritySettings();
 }
 
 async function checkExistingSession(){
@@ -434,6 +466,82 @@ el("addParticipantBtn").addEventListener("click",async()=>{
   await loadParticipants();
   showMessage("Peserta berhasil didaftarkan.");
 });
+  async function loadRaritySettings(){
+  const message = el("rarityMessage");
+  message.textContent = "Memuat poin rarity...";
+
+  const {data,error} = await db
+    .from("rarities")
+    .select("rarity_name,rarity_points")
+    .eq("is_active",true);
+
+  if(error){
+    message.textContent = "Gagal memuat: " + error.message;
+    return;
+  }
+
+  const inputs = {
+    Common: "rarityCommon",
+    Uncommon: "rarityUncommon",
+    Rare: "rarityRare",
+    Epic: "rarityEpic",
+    Legendary: "rarityLegendary",
+    Mythic: "rarityMythic",
+    Secret: "raritySecret"
+  };
+
+  data.forEach(row => {
+    const inputId = inputs[row.rarity_name];
+    if(inputId){
+      el(inputId).value = row.rarity_points;
+    }
+  });
+
+  message.textContent = "Poin rarity berhasil dimuat.";
+}
+
+async function saveRaritySettings(){
+  const message = el("rarityMessage");
+  const button = el("saveRarityBtn");
+
+  const values = [
+    "rarityCommon",
+    "rarityUncommon",
+    "rarityRare",
+    "rarityEpic",
+    "rarityLegendary",
+    "rarityMythic",
+    "raritySecret"
+  ].map(id => Number(el(id).value));
+
+  if(values.some(value => !Number.isFinite(value) || value < 0)){
+    message.textContent = "Semua poin harus diisi dengan angka nol atau lebih.";
+    return;
+  }
+
+  button.disabled = true;
+  message.textContent = "Menyimpan poin rarity...";
+
+  const {error} = await db.rpc("save_rarity_points",{
+    p_common: values[0],
+    p_uncommon: values[1],
+    p_rare: values[2],
+    p_epic: values[3],
+    p_legendary: values[4],
+    p_mythic: values[5],
+    p_secret: values[6]
+  });
+
+  button.disabled = false;
+
+  if(error){
+    message.textContent = "Gagal menyimpan: " + error.message;
+    return;
+  }
+
+  message.textContent = "Poin rarity berhasil disimpan.";
+}
+  el("saveRarityBtn").addEventListener("click", saveRaritySettings);
 checkExistingSession();
 </script>
 </body>
