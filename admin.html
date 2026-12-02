@@ -340,7 +340,7 @@ async function loadParticipants(){
 
   const {data: links,error} = await db
     .from("event_participants")
-    .select("participant_id,attendance_status,registered_at")
+    .select("participant_id,registered_at")
     .eq("event_id",selectedEvent.id)
     .order("registered_at",{ascending:true});
 
@@ -358,7 +358,7 @@ async function loadParticipants(){
 
   const {data: people,error: peopleError} = await db
     .from("participants")
-    .select("id,participant_code,player_name,roblox_username,roblox_display_name")
+    .select("id,player_name,roblox_username,roblox_display_name")
     .in("id",ids);
 
   if(peopleError){
@@ -377,14 +377,12 @@ async function loadParticipants(){
     item.style.borderBottom = "1px solid #334155";
 
     const name = document.createElement("strong");
-    name.textContent = person.player_name || "-";
+    name.textContent = "Nama TikTok: " + (person.player_name || "-");
 
     const details = document.createElement("p");
     details.textContent =
-      "Kode: " + (person.participant_code || "-") +
-      " | Roblox: " + (person.roblox_username || "-") +
-      " | Display: " + (person.roblox_display_name || "-") +
-      " | Kehadiran: " + (link.attendance_status || "-");
+      "Username Roblox: " + (person.roblox_username || "-") +
+      " | Display Name Roblox: " + (person.roblox_display_name || "-");
 
     item.appendChild(name);
     item.appendChild(details);
