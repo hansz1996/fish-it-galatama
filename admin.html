@@ -676,7 +676,7 @@ async function loadFishCatalog(){
     editButton.type = "button";
 
     editButton.addEventListener("click", () => {
-      editingFishId = fish.id;
+    editingFishId = fish.id;
       el("saveFishBtn").textContent = "SIMPAN PERUBAHAN";
       el("fishName").value = fish.fish_name;
       el("fishRarity").value = fish.rarity_id || "";
@@ -687,11 +687,36 @@ async function loadFishCatalog(){
         ". Form sudah terisi, tetapi belum disimpan.";
     });
 
+       const toggleButton = document.createElement("button");
+    toggleButton.textContent = fish.is_active ? "NONAKTIFKAN" : "AKTIFKAN";
+    toggleButton.type = "button";
+
+    toggleButton.addEventListener("click", async () => {
+    toggleButton.disabled = true;
+
+    const {error} = await db
+        .from("fish_catalog")
+        .update({is_active: !fish.is_active})
+        .eq("id", fish.id);
+
+    if(error){
+     toggleButton.disabled = false;
+        el("fishMessage").textContent =
+          "Gagal mengubah status ikan: " + error.message;
+        return;
+      }
+
+    el("fishMessage").textContent =
+        "Status ikan berhasil diubah.";
+
+    await loadFishCatalog();
+    });
+
     item.appendChild(name);
     item.appendChild(detail);
     item.appendChild(editButton);
+    item.appendChild(toggleButton);
     list.appendChild(item);
-
   });
 }
 
