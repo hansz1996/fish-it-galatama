@@ -707,11 +707,16 @@ async function loadFishCatalog(){
     }
 
     filteredFish.forEach(fish => {
-      const item = document.createElement("div");
-      item.style.padding = "10px";
-      item.style.marginBottom = "8px";
-      item.style.border = "1px solid #29445f";
-      item.style.borderRadius = "8px";
+     const item = document.createElement("div");
+item.style.display = "flex";
+item.style.alignItems = "center";
+item.style.flexWrap = "wrap";
+item.style.gap = "12px";
+item.style.padding = "12px";
+item.style.marginBottom = "10px";
+item.style.border = "1px solid #29445f";
+item.style.borderRadius = "10px";
+item.style.background = "#0b1628";
 
       const name = document.createElement("strong");
       name.textContent = fish.fish_name;
@@ -721,9 +726,12 @@ async function loadFishCatalog(){
       if(fish.image_url){
         fishImage.src = fish.image_url;
         fishImage.alt = fish.fish_name;
-        fishImage.style.width = "100px";
-        fishImage.style.height = "100px";
+        fishImage.style.width = "80px";
+        fishImage.style.height = "80px";
         fishImage.style.objectFit = "contain";
+        fishImage.style.flexShrink = "0";
+        fishImage.style.background = "#050b18";
+        fishImage.style.borderRadius = "8px";
         fishImage.style.display = "block";
         fishImage.style.marginTop = "8px";
 
@@ -782,9 +790,9 @@ async function loadFishCatalog(){
 
         await loadFishCatalog();
       });
-
-      item.appendChild(name);
+      
       item.appendChild(fishImage);
+      item.appendChild(name);
       item.appendChild(detail);
       item.appendChild(editButton);
       item.appendChild(toggleButton);
