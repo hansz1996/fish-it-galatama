@@ -158,12 +158,21 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </select>
 
  <label>Upload Gambar Ikan dari Komputer</label>
+
 <input
   type="file"
   id="fishImageFile"
   accept="image/png,image/jpeg,image/webp"
 >
 
+<div id="fishImagePreviewContainer" style="margin-top: 12px; display: none;">
+  <p class="muted">Preview Gambar:</p>
+  <img
+    id="fishImagePreview"
+    alt="Preview gambar ikan"
+    style="width: 150px; height: 150px; object-fit: contain; border: 1px solid #29445f; border-radius: 8px;"
+  >
+</div>
 <p class="muted">Format PNG, JPG, WEBP. Maksimal 5 MB.</p>
 
 <label>URL Gambar Ikan (Opsional)</label>
@@ -747,6 +756,32 @@ async function loadFishCatalog(){
   });
 }
 
+// PREVIEW GAMBAR IKAN
+el("fishImageFile").addEventListener("change", () => {
+  const file = el("fishImageFile").files[0];
+  const preview = el("fishImagePreview");
+  const container = el("fishImagePreviewContainer");
+
+  if(!file){
+    container.style.display = "none";
+    preview.removeAttribute("src");
+    return;
+  }
+
+  if(file.size > 5 * 1024 * 1024){
+    el("fishMessage").textContent = "Ukuran gambar maksimal 5 MB.";
+    el("fishImageFile").value = "";
+    container.style.display = "none";
+    preview.removeAttribute("src");
+    return;
+  }
+
+  const imageUrl = URL.createObjectURL(file);
+  preview.src = imageUrl;
+  container.style.display = "block";
+
+  el("fishMessage").textContent = "Preview gambar berhasil dimuat.";
+});
 
 async function saveFish(){
   const name = el("fishName").value.trim();
