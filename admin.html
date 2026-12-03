@@ -757,32 +757,47 @@ async function loadFishCatalog(){
 }
 
 // PREVIEW GAMBAR IKAN
-el("fishImageFile").addEventListener("change", () => {
-  const file = el("fishImageFile").files[0];
+function setupFishImagePreview(){
+  const fileInput = el("fishImageFile");
   const preview = el("fishImagePreview");
   const container = el("fishImagePreviewContainer");
 
-  if(!file){
-    container.style.display = "none";
-    preview.removeAttribute("src");
-    return;
-  }
+  if(!fileInput || !preview || !container) return;
 
-  if(file.size > 5 * 1024 * 1024){
-    el("fishMessage").textContent = "Ukuran gambar maksimal 5 MB.";
-    el("fishImageFile").value = "";
-    container.style.display = "none";
-    preview.removeAttribute("src");
-    return;
-  }
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
 
-  const imageUrl = URL.createObjectURL(file);
-  preview.src = imageUrl;
-  container.style.display = "block";
+    if(!file){
+      container.style.display = "none";
+      preview.removeAttribute("src");
+      return;
+    }
 
-  el("fishMessage").textContent = "Preview gambar berhasil dimuat.";
-});
+    if(!["image/png", "image/jpeg", "image/webp"].includes(file.type)){
+      el("fishMessage").textContent = "Format gambar harus PNG, JPG, atau WEBP.";
+      fileInput.value = "";
+      container.style.display = "none";
+      return;
+    }
 
+    if(file.size > 5 * 1024 * 1024){
+      el("fishMessage").textContent = "Ukuran gambar maksimal 5 MB.";
+      fileInput.value = "";
+      container.style.display = "none";
+      return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    container.style.display = "block";
+    el("fishMessage").textContent = "Preview gambar berhasil dimuat.";
+  });
+}
+
+if(document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", setupFishImagePreview);
+} else {
+  setupFishImagePreview();
+}
 async function saveFish(){
   const name = el("fishName").value.trim();
   const rarityId = el("fishRarity").value;
