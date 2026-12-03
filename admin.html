@@ -159,11 +159,40 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
  <label>Upload Gambar Ikan dari Komputer</label>
 
-<input
-  type="file"
-  id="fishImageFile"
-  accept="image/png,image/jpeg,image/webp"
->
+<div style="
+  border: 1px dashed #00d9ff;
+  border-radius: 12px;
+  padding: 18px;
+  background: #0b1628;
+  text-align: center;
+  margin: 10px 0;
+">
+  <label for="fishImageFile" style="
+    display: block;
+    cursor: pointer;
+    color: #00d9ff;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 12px;
+  ">
+    📁 PILIH GAMBAR DARI KOMPUTER
+  </label>
+
+  <input
+    type="file"
+    id="fishImageFile"
+    accept="image/png,image/jpeg,image/webp"
+    style="
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+    "
+  >
+
+  <p style="color: #94a3b8; font-size: 12px;">
+    Format PNG, JPG, WEBP · Maksimal 5 MB
+  </p>
+</div>
 
 <div id="fishImagePreviewContainer" style="margin-top: 12px; display: none;">
   <p class="muted">Preview Gambar:</p>
