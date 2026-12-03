@@ -730,13 +730,35 @@ async function loadFishCatalog(){
     const keyword = searchInput.value.trim().toLowerCase();
     const selectedRarity = rarityFilter.value;
 
-    const filteredFish = fishData.filter(fish => {
-      const nameMatch = fish.fish_name.toLowerCase().includes(keyword);
-      const rarityMatch = !selectedRarity ||
-        rarityMap[fish.rarity_id] === selectedRarity;
+const rarityOrder = [
+  "Common",
+  "Uncommon",
+  "Rare",
+  "Epic",
+  "Legendary",
+  "Mythic",
+  "Secret",
+  "Forgotten"
+];
 
-      return nameMatch && rarityMatch;
-    });
+const filteredFish = fishData.filter(fish => {
+  const nameMatch = fish.fish_name.toLowerCase().includes(keyword);
+  const rarityMatch = !selectedRarity ||
+    rarityMap[fish.rarity_id] === selectedRarity;
+
+  return nameMatch && rarityMatch;
+});
+
+filteredFish.sort((a, b) => {
+  const rarityA = rarityOrder.indexOf(rarityMap[a.rarity_id]);
+  const rarityB = rarityOrder.indexOf(rarityMap[b.rarity_id]);
+
+  const orderA = rarityA === -1 ? 99 : rarityA;
+  const orderB = rarityB === -1 ? 99 : rarityB;
+
+  return orderA - orderB ||
+    a.fish_name.localeCompare(b.fish_name);
+});
 
     list.innerHTML = "";
 
