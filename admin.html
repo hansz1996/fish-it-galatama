@@ -187,9 +187,29 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <p id="fishMessage" class="muted"></p>
 
   <h3>Daftar Fish Catalog</h3>
-  <div id="fishList" class="muted">
-    Memuat daftar ikan...
-  </div>
+  <label>Cari Nama Ikan</label>
+<input
+  type="text"
+  id="fishSearch"
+  placeholder="Ketik nama ikan..."
+>
+
+<label>Filter Rarity</label>
+<select id="fishRarityFilter">
+  <option value="">Semua Rarity</option>
+  <option value="Common">Common</option>
+  <option value="Uncommon">Uncommon</option>
+  <option value="Rare">Rare</option>
+  <option value="Epic">Epic</option>
+  <option value="Legendary">Legendary</option>
+  <option value="Mythic">Mythic</option>
+  <option value="Secret">Secret</option>
+  <option value="Forgotten">Forgotten</option>
+</select>
+
+<div id="fishList" class="muted">
+  Memuat daftar ikan...
+</div>
 </div>
 </section>
 
@@ -635,8 +655,12 @@ async function loadFishRarities(){
   });
 }
 
+
 async function loadFishCatalog(){
   const list = el("fishList");
+  const searchInput = el("fishSearch");
+  const rarityFilter = el("fishRarityFilter");
+
   list.textContent = "Memuat daftar ikan...";
 
   const {data:fishData,error:fishError} = await db
@@ -645,8 +669,7 @@ async function loadFishCatalog(){
     .order("fish_name");
 
   if(fishError){
-    list.textContent =
-      "Gagal memuat ikan: " + fishError.message;
+    list.textContent = "Gagal memuat ikan: " + fishError.message;
     return;
   }
 
@@ -655,8 +678,7 @@ async function loadFishCatalog(){
     .select("id,rarity_name");
 
   if(rarityError){
-    list.textContent =
-      "Gagal memuat rarity: " + rarityError.message;
+    list.textContent = "Gagal memuat rarity: " + rarityError.message;
     return;
   }
 
@@ -665,96 +687,117 @@ async function loadFishCatalog(){
     rarityMap[row.id] = row.rarity_name;
   });
 
-  list.innerHTML = "";
+  function renderFishList(){
+    const keyword = searchInput.value.trim().toLowerCase();
+    const selectedRarity = rarityFilter.value;
 
-  if(!fishData.length){
-    list.textContent = "Belum ada ikan di Fish Catalog.";
-    return;
-  }
+    const filteredFish = fishData.filter(fish => {
+      const nameMatch = fish.fish_name.toLowerCase().includes(keyword);
+      const rarityMatch = !selectedRarity ||
+        rarityMap[fish.rarity_id] === selectedRarity;
 
-  fishData.forEach(fish => {
-    const item = document.createElement("div");
-    item.style.padding = "10px";
-    item.style.marginBottom = "8px";
-    item.style.border = "1px solid #29445f";
-    item.style.borderRadius = "8px";
-
-    const name = document.createElement("strong");
-    name.textContent = fish.fish_name;
-    const fishImage = document.createElement("img");
-
-    if(fish.image_url){
-      fishImage.src = fish.image_url;
-      fishImage.alt = fish.fish_name;
-      fishImage.style.width = "100px";
-      fishImage.style.height = "100px";
-      fishImage.style.objectFit = "contain";
-      fishImage.style.display = "block";
-      fishImage.style.marginTop = "8px";
-      fishImage.onerror = () => {
-        fishImage.alt = "Gambar tidak tersedia";
-        fishImage.removeAttribute("src");
-      };
-    } else {
-      fishImage.alt = "Tidak ada gambar";
-      fishImage.style.display = "none";
-    }
-    const detail = document.createElement("p");
-    detail.className = "muted";
-    detail.textContent =
-      "Rarity: " + (rarityMap[fish.rarity_id] || "-") +
-      " | Status: " + (fish.is_active ? "Aktif" : "Nonaktif");
-
-   
-    const editButton = document.createElement("button");
-    editButton.textContent = "EDIT";
-    editButton.type = "button";
-
-    editButton.addEventListener("click", () => {
-    editingFishId = fish.id;
-      el("saveFishBtn").textContent = "SIMPAN PERUBAHAN";
-      el("fishName").value = fish.fish_name;
-      el("fishRarity").value = fish.rarity_id || "";
-      el("fishImageUrl").value = fish.image_url || "";
-
-      el("fishMessage").textContent =
-        "Mengedit ikan: " + fish.fish_name +
-        ". Form sudah terisi, tetapi belum disimpan.";
+      return nameMatch && rarityMatch;
     });
 
-       const toggleButton = document.createElement("button");
-    toggleButton.textContent = fish.is_active ? "NONAKTIFKAN" : "AKTIFKAN";
-    toggleButton.type = "button";
+    list.innerHTML = "";
 
-    toggleButton.addEventListener("click", async () => {
-    toggleButton.disabled = true;
+    if(filteredFish.length === 0){
+      list.textContent = "Ikan tidak ditemukan.";
+      return;
+    }
 
-    const {error} = await db
-        .from("fish_catalog")
-        .update({is_active: !fish.is_active})
-        .eq("id", fish.id);
+    filteredFish.forEach(fish => {
+      const item = document.createElement("div");
+      item.style.padding = "10px";
+      item.style.marginBottom = "8px";
+      item.style.border = "1px solid #29445f";
+      item.style.borderRadius = "8px";
 
-    if(error){
-     toggleButton.disabled = false;
-        el("fishMessage").textContent =
-          "Gagal mengubah status ikan: " + error.message;
-        return;
+      const name = document.createElement("strong");
+      name.textContent = fish.fish_name;
+
+      const fishImage = document.createElement("img");
+
+      if(fish.image_url){
+        fishImage.src = fish.image_url;
+        fishImage.alt = fish.fish_name;
+        fishImage.style.width = "100px";
+        fishImage.style.height = "100px";
+        fishImage.style.objectFit = "contain";
+        fishImage.style.display = "block";
+        fishImage.style.marginTop = "8px";
+
+        fishImage.onerror = () => {
+          fishImage.alt = "Gambar tidak tersedia";
+          fishImage.removeAttribute("src");
+        };
+      } else {
+        fishImage.alt = "Tidak ada gambar";
+        fishImage.style.display = "none";
       }
 
-    el("fishMessage").textContent =
-        "Status ikan berhasil diubah.";
+      const detail = document.createElement("p");
+      detail.className = "muted";
+      detail.textContent =
+        "Rarity: " + (rarityMap[fish.rarity_id] || "-") +
+        " | Status: " + (fish.is_active ? "Aktif" : "Nonaktif");
 
-    await loadFishCatalog();
+      const editButton = document.createElement("button");
+      editButton.textContent = "EDIT";
+      editButton.type = "button";
+
+      editButton.addEventListener("click", () => {
+        editingFishId = fish.id;
+        el("saveFishBtn").textContent = "SIMPAN PERUBAHAN";
+        el("fishName").value = fish.fish_name;
+        el("fishRarity").value = fish.rarity_id || "";
+        el("fishImageUrl").value = fish.image_url || "";
+
+        el("fishMessage").textContent =
+          "Mengedit ikan: " + fish.fish_name +
+          ". Form sudah terisi, tetapi belum disimpan.";
+      });
+
+      const toggleButton = document.createElement("button");
+      toggleButton.textContent = fish.is_active ? "NONAKTIFKAN" : "AKTIFKAN";
+      toggleButton.type = "button";
+
+      toggleButton.addEventListener("click", async () => {
+        toggleButton.disabled = true;
+
+        const {error} = await db
+          .from("fish_catalog")
+          .update({is_active: !fish.is_active})
+          .eq("id", fish.id);
+
+        if(error){
+          toggleButton.disabled = false;
+          el("fishMessage").textContent =
+            "Gagal mengubah status ikan: " + error.message;
+          return;
+        }
+
+        el("fishMessage").textContent =
+          "Status ikan berhasil diubah.";
+
+        await loadFishCatalog();
+      });
+
+      item.appendChild(name);
+      item.appendChild(fishImage);
+      item.appendChild(detail);
+      item.appendChild(editButton);
+      item.appendChild(toggleButton);
+      list.appendChild(item);
     });
+  }
 
-    item.appendChild(name);
-    item.appendChild(fishImage);
-    item.appendChild(detail);
-    item.appendChild(editButton);
-    item.appendChild(toggleButton);
-    list.appendChild(item);
-  });
+  searchInput.oninput = renderFishList;
+  rarityFilter.onchange = renderFishList;
+
+  renderFishList();
 }
+
 
 // PREVIEW GAMBAR IKAN
 function setupFishImagePreview(){
