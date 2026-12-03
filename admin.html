@@ -798,6 +798,7 @@ if(document.readyState === "loading"){
 } else {
   setupFishImagePreview();
 }
+
 async function saveFish(){
   const name = el("fishName").value.trim();
   const rarityId = el("fishRarity").value;
@@ -830,9 +831,30 @@ async function saveFish(){
   }
 
   button.disabled = true;
-  message.textContent = "Menyimpan ikan...";
+  message.textContent = "Memeriksa nama ikan...";
 
   try {
+    // CEK NAMA IKAN DUPLIKAT
+    const { data: duplicateFish, error: duplicateError } = await db
+      .from("fish_catalog")
+      .select("id, fish_name")
+      .ilike("fish_name", name);
+
+    if(duplicateError){
+      throw new Error(duplicateError.message);
+    }
+
+    const hasDuplicate = duplicateFish.some(
+      fish => fish.id !== editingFishId
+    );
+
+    if(hasDuplicate){
+      message.textContent = "Nama ikan sudah terdaftar. Gunakan nama lain.";
+      return;
+    }
+
+    message.textContent = "Menyimpan ikan...";
+
     let finalImageUrl = imageUrl || null;
 
     if(imageFile){
@@ -892,6 +914,9 @@ async function saveFish(){
     el("fishImageUrl").value = "";
     el("fishImageFile").value = "";
 
+    el("fishImagePreviewContainer").style.display = "none";
+    el("fishImagePreview").removeAttribute("src");
+
     await loadFishCatalog();
 
     message.textContent = "Data ikan berhasil disimpan.";
@@ -902,6 +927,7 @@ async function saveFish(){
     button.disabled = false;
   }
 }
+
 
 
 el("saveRarityBtn").addEventListener("click", saveRaritySettings);
